@@ -285,4 +285,52 @@ replace_once(
 )
 
 p.write_text(s, encoding="utf-8")
-print(f"Applied autopilot patch to {p}")
+
+# Install route memory and wire R/P controls into the client initializer.
+route_source = Path("patches/RouteMemory.java")
+if not route_source.is_file():
+    raise SystemExit("Missing patches/RouteMemory.java")
+(route_source.parent.parent / "extracted").mkdir(exist_ok=True)
+target_route = p.parent / "RouteMemory.java"
+target_route.write_text(route_source.read_text(encoding="utf-8"), encoding="utf-8")
+
+client_files = list(p.parent.glob("BoatBotClient.java"))
+if len(client_files) != 1:
+    raise SystemExit(f"Expected one BoatBotClient.java beside Autopilot.java, found {len(client_files)}")
+client = client_files[0]
+cs = client.read_text(encoding="utf-8")
+
+def client_replace(old, new, label):
+    global cs
+    count = cs.count(old)
+    if count != 1:
+        raise SystemExit(f"BoatBotClient patch mismatch for {label}: expected 1 match, got {count}")
+    cs = cs.replace(old, new, 1)
+
+client_replace(
+    "private static KeyBinding toggleKey, dumpKey, lapKey;",
+    "private static KeyBinding toggleKey, dumpKey, lapKey, recordRouteKey, playRouteKey;",
+    "route key fields"
+)
+client_replace(
+    '        lapKey = KeyBindingHelper.registerKeyBinding(\n            new KeyBinding("key.boatbot.lapdump", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_L, "category.boatbot"));',
+    '        lapKey = KeyBindingHelper.registerKeyBinding(\n            new KeyBinding("key.boatbot.lapdump", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_L, "category.boatbot"));\n        recordRouteKey = KeyBindingHelper.registerKeyBinding(\n            new KeyBinding("key.boatbot.record_route", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_R, "category.boatbot"));\n        playRouteKey = KeyBindingHelper.registerKeyBinding(\n            new KeyBinding("key.boatbot.play_route", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_P, "category.boatbot"));\n        RouteMemory.load();',
+    "route key registration"
+)
+client_replace(
+    '            while (lapKey.wasPressed()) LapTracker.dump(mc);\n            LapTracker.tick(mc);\n            Autopilot.tick(mc);',
+    '            while (lapKey.wasPressed()) LapTracker.dump(mc);\n            while (recordRouteKey.wasPressed()) RouteMemory.toggleRecording(mc);\n            while (playRouteKey.wasPressed()) RouteMemory.togglePlayback(mc);\n            LapTracker.tick(mc);\n            if (RouteMemory.tickPlayback(mc)) return;\n            Autopilot.tick(mc);\n            RouteMemory.recordTick(mc);',
+    "route tick integration"
+)
+client.write_text(cs, encoding="utf-8")
+
+lang_files = list(p.parent.parent.parent.glob("resources/assets/boatbot/lang/en_us.json"))
+if len(lang_files) == 1:
+    lang = lang_files[0]
+    data = lang.read_text(encoding="utf-8")
+    data = data.rstrip()
+    if data.endswith("}"):
+        data = data[:-1].rstrip() + ',\n  "key.boatbot.record_route": "Record / save boat route (R)",\n  "key.boatbot.play_route": "Play / stop saved route (P)"\n}\n'
+        lang.write_text(data, encoding="utf-8")
+
+print(f"Applied autopilot and route-memory patches to {p}")
