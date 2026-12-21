@@ -324,8 +324,11 @@ client_replace(
 )
 client.write_text(cs, encoding="utf-8")
 
-lang_files = list(p.parent.parent.parent.glob("resources/assets/boatbot/lang/en_us.json"))
-if len(lang_files) == 1:
+project_roots = [parent for parent in p.parents if (parent / "src/main/resources").is_dir()]
+if len(project_roots) != 1:
+    raise SystemExit(f"Expected one Gradle project root for language resources, found {len(project_roots)}")
+lang_files = [project_roots[0] / "src/main/resources/assets/boatbot/lang/en_us.json"]
+if lang_files[0].is_file():
     lang = lang_files[0]
     data = lang.read_text(encoding="utf-8")
     data = data.rstrip()
