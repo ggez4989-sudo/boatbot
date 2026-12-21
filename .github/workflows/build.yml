@@ -78,13 +78,6 @@ jobs:
           echo "=== WYGENEROWANE JAR ==="
           find "$PROJECT_DIR/build/libs" -maxdepth 1 -type f -name '*.jar' -print
 
-      - name: Upload extracted source for inspection
-        uses: actions/upload-artifact@v4
-        with:
-          name: BoatBot-Source-Inspection
-          path: extracted/**/src/main/java/**/*.java
-          if-no-files-found: error
-
       - name: Upload BoatBot JAR
         uses: actions/upload-artifact@v4
         with:
