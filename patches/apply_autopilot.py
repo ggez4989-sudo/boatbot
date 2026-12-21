@@ -307,9 +307,8 @@ if len(client_files) != 1:
 client = client_files[0]
 cs = client.read_text(encoding="utf-8")
 
-# GUI keybind: zawsze rejestruj G na początku onInitializeClient(),
-# zanim zostanie podpięty callback ticków. Nie polegaj na obecności tekstu
-# "key.boatbot.gui" ani na konkretnym miejscu wywołania RouteMemory.load().
+# GUI keybind: rejestruj G na początku onInitializeClient(), zanim
+# zostanie podpięty callback ticków. Zawsze wykonuj rejestrację.
 if "private static KeyBinding guiKey;" not in cs:
     class_match = re.search(r"public class BoatBotClient implements ClientModInitializer \\{", cs)
     if not class_match:
