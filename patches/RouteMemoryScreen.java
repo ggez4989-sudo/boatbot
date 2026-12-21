@@ -17,13 +17,13 @@ public final class RouteMemoryScreen extends Screen {
         int top = this.height / 2 - 48;
 
         addDrawableChild(ButtonWidget.builder(
-                Text.literal("Nagrywaj / zapisz trasę (R)"),
+                Text.literal("Nagrywaj / zapisz trasę"),
                 button -> RouteMemory.toggleRecording(client))
             .dimensions(center - 105, top, 210, 22)
             .build());
 
         addDrawableChild(ButtonWidget.builder(
-                Text.literal("Odtwarzaj / zatrzymaj (B)"),
+                Text.literal("Odtwarzaj / zatrzymaj"),
                 button -> RouteMemory.togglePlayback(client))
             .dimensions(center - 105, top + 28, 210, 22)
             .build());
