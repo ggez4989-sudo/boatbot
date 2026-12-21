@@ -178,5 +178,88 @@ replace_once(
     "triple turbo activation"
 )
 
+
+# Druga warstwa: sterowanie jest liczone względem aktualnego dziobu łódki.
+# Nie używamy kursu startowego ani kierunku wektora prędkości do wybierania skrętu.
+replace_once(
+    """        // --- czujniki: wokół KIERUNKU TRASY (ref), a nie bieżącego obrotu łódki ---
+        if (!refInit) { ref = yaw; refInit = true; }   // trasa = kierunek, w którym się zrespiłeś
+        boolean needIce = c.iceOnly && isIce(world, pos.x, pos.y, pos.z); // jeśli stoimy poza lodem, nie wymagaj go
+        double[] dist = new double[RAYS];
+        for (int i = 0; i < RAYS; i++) dist[i] = cast(world, pos, ref + angleOf(i), c, others, needIce);
+
+        // --- kierunek: średnia ważona kierunków wolnych promieni ---
+        double sx = 0, sy = 0;
+        int argMax = 6;
+        for (int i = 0; i < RAYS; i++) {
+            if (i >= 2 && i <= 10 && dist[i] > dist[argMax]) argMax = i;   // tylko +-60 stopni
+            double w = Math.max(0, dist[i] - 2.0) / Math.max(1.0, c.lookAhead - 2.0);
+            w = w * w;
+            double a = Math.toRadians(angleOf(i));
+            sx += w * Math.sin(a);
+            sy += w * Math.cos(a);
+        }
+        double gap;
+        if (sx * sx + sy * sy < 1e-6) gap = angleOf(argMax);          // zamknięci - w stronę największej wolnej drogi
+        else gap = Math.toDegrees(Math.atan2(sx, sy));
+        gap = MathHelper.clamp(gap, -75, 75);                          // nigdy nie zawracaj
+
+        // --- dociskanie do środka: porównaj miejsce po lewej i prawej ---
+        double left = (dist[0] + dist[1]) / 2, right = (dist[11] + dist[12]) / 2;
+        double lateral = (right - left) / Math.max(1.0, right + left); // + = więcej miejsca po prawej
+        double desired = MathHelper.clamp(gap + lateral * c.centering, -75, 75);
+
+        smoothAngle = smoothAngle * 0.68 + desired * 0.32;             // płynniejsze korekty kierunku
+        double target = ref + smoothAngle;                             // docelowy kurs (absolutny)
+
+        // kierunek trasy powoli podąża za torem (zakręty), ale nie skacze
+        ref = MathHelper.wrapDegrees(ref + MathHelper.clamp(gap * 0.25, -c.refTurnRate, c.refTurnRate));
+""",
+    """        // Czujniki są zawsze ustawione względem DZIÓBKA łódki.
+        // Gdy przed łódką jest wolno, nie wymyślaj skrętu — jedź prosto.
+        boolean needIce = c.iceOnly && isIce(world, pos.x, pos.y, pos.z);
+        double[] dist = new double[RAYS];
+        for (int i = 0; i < RAYS; i++) dist[i] = cast(world, pos, yaw + angleOf(i), c, others, needIce);
+
+        double sx = 0, sy = 0;
+        int argMax = 6;
+        for (int i = 0; i < RAYS; i++) {
+            if (i >= 2 && i <= 10 && dist[i] > dist[argMax]) argMax = i;
+            double w = Math.max(0, dist[i] - 2.0) / Math.max(1.0, c.lookAhead - 2.0);
+            w *= w;
+            double a = Math.toRadians(angleOf(i));
+            sx += w * Math.sin(a);
+            sy += w * Math.cos(a);
+        }
+        double gap = (sx * sx + sy * sy < 1e-6)
+            ? angleOf(argMax) : Math.toDegrees(Math.atan2(sx, sy));
+        gap = MathHelper.clamp(gap, -55, 55);
+
+        double left = (dist[0] + dist[1] + dist[2]) / 3.0;
+        double right = (dist[10] + dist[11] + dist[12]) / 3.0;
+        double lateral = (right - left) / Math.max(1.0, right + left);
+        double desired = MathHelper.clamp(gap + lateral * (c.centering * 0.45), -55, 55);
+
+        // Mocne tłumienie zmian celu: wygasza naprzemienne korekty lewo/prawo.
+        smoothAngle = smoothAngle * 0.90 + desired * 0.10;
+        double target = yaw + smoothAngle;
+""",
+    "bow-relative smooth steering"
+)
+replace_once(
+    """        // --- przód łódki (do hamowania): wzdłuż dziobu i wzdłuż ruchu ---
+        double front = cast(world, pos, yaw, c, others, needIce);
+        if (speed > 0.3) {
+            Vec3d v = boat.getVelocity();
+            double velHeading = Math.toDegrees(Math.atan2(-v.x, v.z));
+            front = Math.min(front, cast(world, pos, velHeading, c, others, needIce));
+        }
+""",
+    """        // Hamowanie i ocena przeszkód wyłącznie w kierunku, w którym patrzy dziób.
+        double front = cast(world, pos, yaw, c, others, needIce);
+""",
+    "bow-only front sensor"
+)
+
 p.write_text(s, encoding="utf-8")
 print(f"Applied autopilot patch to {p}")
