@@ -294,6 +294,11 @@ if not route_source.is_file():
 target_route = p.parent / "RouteMemory.java"
 target_route.write_text(route_source.read_text(encoding="utf-8"), encoding="utf-8")
 
+screen_source = Path("patches/RouteMemoryScreen.java")
+if not screen_source.is_file():
+    raise SystemExit("Missing patches/RouteMemoryScreen.java")
+(p.parent / "RouteMemoryScreen.java").write_text(screen_source.read_text(encoding="utf-8"), encoding="utf-8")
+
 client_files = list(p.parent.glob("BoatBotClient.java"))
 if len(client_files) != 1:
     raise SystemExit(f"Expected one BoatBotClient.java beside Autopilot.java, found {len(client_files)}")
@@ -309,13 +314,28 @@ def client_replace(old, new, label):
 
 client_replace(
     "private static KeyBinding toggleKey, dumpKey, lapKey;",
-    "private static KeyBinding toggleKey, dumpKey, lapKey, recordRouteKey, playRouteKey;",
+    "private static KeyBinding toggleKey, dumpKey, lapKey, recordRouteKey, playRouteKey, guiKey;",
     "route key fields"
 )
 client_replace(
     '        lapKey = KeyBindingHelper.registerKeyBinding(\n            new KeyBinding("key.boatbot.lapdump", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_L, "category.boatbot"));',
     '        lapKey = KeyBindingHelper.registerKeyBinding(\n            new KeyBinding("key.boatbot.lapdump", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_L, "category.boatbot"));\n        recordRouteKey = KeyBindingHelper.registerKeyBinding(\n            new KeyBinding("key.boatbot.record_route", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_R, "category.boatbot"));\n        playRouteKey = KeyBindingHelper.registerKeyBinding(\n            new KeyBinding("key.boatbot.play_route", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_B, "category.boatbot"));\n        RouteMemory.load();',
     "route key registration"
+)
+client_replace(
+    '        playRouteKey = KeyBindingHelper.registerKeyBinding(\\n            new KeyBinding("key.boatbot.play_route", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_B, "category.boatbot"));\\n        RouteMemory.load();',
+    '        playRouteKey = KeyBindingHelper.registerKeyBinding(\\n            new KeyBinding("key.boatbot.play_route", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_B, "category.boatbot"));\\n        guiKey = KeyBindingHelper.registerKeyBinding(\\n            new KeyBinding("key.boatbot.gui", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, "category.boatbot"));\\n        RouteMemory.load();',
+    "Right Shift GUI key"
+)
+client_replace(
+    '            while (lapKey.wasPressed()) LapTracker.dump(mc);\\n            while (recordRouteKey.wasPressed()) RouteMemory.toggleRecording(mc);\\n            while (playRouteKey.wasPressed()) RouteMemory.togglePlayback(mc);\\n            LapTracker.tick(mc);',
+    '            while (lapKey.wasPressed()) LapTracker.dump(mc);\\n            while (recordRouteKey.wasPressed()) RouteMemory.toggleRecording(mc);\\n            while (playRouteKey.wasPressed()) RouteMemory.togglePlayback(mc);\\n            while (guiKey.wasPressed()) mc.setScreen(new RouteMemoryScreen());\\n            LapTracker.tick(mc);',
+    "GUI open"
+)
+client_replace(
+    '            while (lapKey.wasPressed()) LapTracker.dump(mc);\\n            while (recordRouteKey.wasPressed()) RouteMemory.toggleRecording(mc);\\n            while (playRouteKey.wasPressed()) RouteMemory.togglePlayback(mc);\\n            while (guiKey.wasPressed()) mc.setScreen(new RouteMemoryScreen());\\n            LapTracker.tick(mc);\\n            if (RouteMemory.tickPlayback(mc)) return;\\n            Autopilot.tick(mc);\\n            RouteMemory.recordTick(mc);',
+    '            while (lapKey.wasPressed()) LapTracker.dump(mc);\\n            while (recordRouteKey.wasPressed()) RouteMemory.toggleRecording(mc);\\n            while (playRouteKey.wasPressed()) RouteMemory.togglePlayback(mc);\\n            while (guiKey.wasPressed()) mc.setScreen(new RouteMemoryScreen());\\n            LapTracker.tick(mc);\\n            if (RouteMemory.tickPlayback(mc)) return;\\n            Autopilot.tick(mc);\\n            RouteMemory.recordTick(mc);',
+    "ensure tick integration"
 )
 client_replace(
     '            while (lapKey.wasPressed()) LapTracker.dump(mc);\n            LapTracker.tick(mc);\n            Autopilot.tick(mc);',
