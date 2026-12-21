@@ -310,20 +310,20 @@ cs = client.read_text(encoding="utf-8")
 # GUI keybind: rejestruj G na początku onInitializeClient(), zanim
 # zostanie podpięty callback ticków. Zawsze wykonuj rejestrację.
 if "private static KeyBinding guiKey;" not in cs:
-    class_match = re.search(r"public class BoatBotClient implements ClientModInitializer \\{", cs)
+    class_match = re.search(r"public class BoatBotClient implements ClientModInitializer \{", cs)
     if not class_match:
         raise SystemExit("BoatBotClient class declaration not found")
-    cs = cs[:class_match.end()] + "\\n    private static KeyBinding guiKey;" + cs[class_match.end():]
+    cs = cs[:class_match.end()] + "\n    private static KeyBinding guiKey;" + cs[class_match.end():]
 
 # Usuń ewentualne wcześniejsze rejestracje, aby nie dublować keybindu.
 cs = re.sub(
-    r"\\s*guiKey\\s*=\\s*KeyBindingHelper\\.registerKeyBinding\\(\\s*"
-    r"new KeyBinding\\(\\"key\\.boatbot\\.gui\\"[\\s\\S]*?\\)\\);",
+    r"\s*guiKey\s*=\s*KeyBindingHelper\.registerKeyBinding\(\s*"
+    r"new KeyBinding\(\"key\.boatbot\.gui\"[\s\S]*?\)\);",
     "",
     cs
 )
 
-init_match = re.search(r"public void onInitializeClient\\s*\\(\\s*\\)\\s*\\{", cs)
+init_match = re.search(r"public void onInitializeClient\s*\(\s*\)\s*\{", cs)
 if not init_match:
     raise SystemExit("onInitializeClient() method not found")
 registration = """
