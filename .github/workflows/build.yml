@@ -111,11 +111,17 @@ jobs:
           3. Uruchom profil Fabric 1.21.4.
 
           Sterowanie:
+          G — otwórz panel BoatBot (klawisz zmienisz w Controls > Key Binds)
           J — autopilot ON/OFF
-          K — wypisz identyfikatory przedmiotów z hotbara (do konfiguracji power-upów)
-          L — pokaż odczytane okrążenia / scoreboard
 
-          Konfiguracja: .minecraft/config/boatbot.json
+          Panel tras:
+          - Nagrywaj trasę: zapisuje pozycję, kierunek i prędkość łódki co tick.
+          - Odtwarzaj trasę: czeka na wejście do łódki i śledzi zapisany tor.
+          - Look-ahead: regulacja odległości wyprzedzenia podczas śledzenia trasy.
+          - Usuń trasę: usuwa zapis z config/boatbot-route.json.
+
+          Konfiguracja autopilota: .minecraft/config/boatbot.json
+          Zapis trasy: .minecraft/config/boatbot-route.json
           Power-upy są rozpoznawane po ID z konfiguracji i nazwie przedmiotu.
           Autopilot czeka, aż gracz wsiądzie do łódki.
           EOF
