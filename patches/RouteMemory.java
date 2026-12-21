@@ -57,7 +57,7 @@ public final class RouteMemory {
         if (Autopilot.enabled) Autopilot.setEnabled(mc, false);
         recording.clear();
         recordingNow = true;
-        message(mc, "Nagrywanie ON — naciśnij R ponownie, aby zapisać.");
+        message(mc, "Nagrywanie ON — kliknij przycisk nagrywania ponownie, aby zapisać.");
     }
 
     public static void togglePlayback(MinecraftClient mc) {
@@ -68,7 +68,7 @@ public final class RouteMemory {
         }
         if (recordingNow) finishRecording(mc, "Nagrywanie zakończone");
         if (route.isEmpty()) load();
-        if (route.isEmpty()) { message(mc, "Brak trasy. Najpierw nagraj ją klawiszem R."); return; }
+        if (route.isEmpty()) { message(mc, "Brak trasy. Najpierw nagraj ją przyciskiem w GUI."); return; }
         if (Autopilot.enabled) Autopilot.setEnabled(mc, false);
         playbackIndex = 0;
         startedInBoat = false;
