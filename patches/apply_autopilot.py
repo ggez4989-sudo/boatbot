@@ -314,7 +314,7 @@ client_replace(
 )
 client_replace(
     '        lapKey = KeyBindingHelper.registerKeyBinding(\n            new KeyBinding("key.boatbot.lapdump", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_L, "category.boatbot"));',
-    '        lapKey = KeyBindingHelper.registerKeyBinding(\n            new KeyBinding("key.boatbot.lapdump", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_L, "category.boatbot"));\n        recordRouteKey = KeyBindingHelper.registerKeyBinding(\n            new KeyBinding("key.boatbot.record_route", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_R, "category.boatbot"));\n        playRouteKey = KeyBindingHelper.registerKeyBinding(\n            new KeyBinding("key.boatbot.play_route", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_P, "category.boatbot"));\n        RouteMemory.load();',
+    '        lapKey = KeyBindingHelper.registerKeyBinding(\n            new KeyBinding("key.boatbot.lapdump", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_L, "category.boatbot"));\n        recordRouteKey = KeyBindingHelper.registerKeyBinding(\n            new KeyBinding("key.boatbot.record_route", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_R, "category.boatbot"));\n        playRouteKey = KeyBindingHelper.registerKeyBinding(\n            new KeyBinding("key.boatbot.play_route", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_B, "category.boatbot"));\n        RouteMemory.load();',
     "route key registration"
 )
 client_replace(
@@ -333,7 +333,7 @@ if lang_files[0].is_file():
     data = lang.read_text(encoding="utf-8")
     data = data.rstrip()
     if data.endswith("}"):
-        data = data[:-1].rstrip() + ',\n  "key.boatbot.record_route": "Record / save boat route (R)",\n  "key.boatbot.play_route": "Play / stop saved route (P)"\n}\n'
+        data = data[:-1].rstrip() + ',\n  "key.boatbot.record_route": "Record / save boat route (R)",\n  "key.boatbot.play_route": "Play / stop saved route (B)"\n}\n'
         lang.write_text(data, encoding="utf-8")
 
 print(f"Applied autopilot and route-memory patches to {p}")
