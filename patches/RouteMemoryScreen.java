@@ -18,6 +18,7 @@ public final class RouteMemoryScreen extends Screen {
 
     public RouteMemoryScreen() {
         super(Text.literal("BoatBot"));
+        RouteMemory.load();
     }
 
     @Override
