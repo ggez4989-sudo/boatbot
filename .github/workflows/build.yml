@@ -40,6 +40,13 @@ jobs:
           echo "=== ZAWARTOSC ARCHIWUM ==="
           find extracted -maxdepth 8 -type f | sort
 
+      - name: Apply improved ice-scanning autopilot
+        shell: bash
+        run: |
+          set -euo pipefail
+          patch -d extracted -p1 < patches/boatbot-ice-scan.patch
+          echo "Ice-map scanning and smooth steering patch applied."
+
       - name: Find and build Gradle project
         shell: bash
         run: |
