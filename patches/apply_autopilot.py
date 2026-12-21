@@ -173,8 +173,8 @@ replace_once(
     "powerup name detection"
 )
 replace_once(
-    """            (have.contains("TURBO") && (last || (front >= c.lookAhead * 0.8 && Math.abs(heading) <= 12)));""",
-    """            ((have.contains("TURBO") || have.contains("TRIPLE_TURBO")) && (last || (front >= c.lookAhead * 0.8 && Math.abs(heading) <= 12)));""",
+    """have.contains("TURBO") && (last ||""",
+    """(have.contains("TURBO") || have.contains("TRIPLE_TURBO")) && (last ||""",
     "triple turbo activation"
 )
 
