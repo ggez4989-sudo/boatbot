@@ -306,39 +306,37 @@ if len(client_files) != 1:
 client = client_files[0]
 cs = client.read_text(encoding="utf-8")
 
-# Right Shift otwiera GUI; nagrywanie i odtwarzanie są WYŁĄCZNIE przyciskami GUI.
-class_marker = "public class BoatBotClient"
-class_pos = cs.find(class_marker)
-if class_pos < 0:
-    raise SystemExit("BoatBotClient class declaration not found")
-brace_pos = cs.find("{", class_pos)
-if brace_pos < 0:
-    raise SystemExit("BoatBotClient class body not found")
-if "guiWasDown" not in cs:
-    cs = cs[:brace_pos + 1] + "\n    private static boolean guiWasDown = false;\n" + cs[brace_pos + 1:]
+# GUI jest zwykłym keybindem Fabric/Minecraft: domyślnie G,
+# użytkownik może zmienić go w Options -> Controls -> Key Binds.
+if "private static KeyBinding guiKey;" not in cs:
+    cs = cs.replace(
+        "public class BoatBotClient implements ClientModInitializer {",
+        "public class BoatBotClient implements ClientModInitializer {\n    private static KeyBinding guiKey;"
+    )
+if "key.boatbot.gui" not in cs:
+    cs = cs.replace(
+        "        RouteMemory.load();",
+        """        RouteMemory.load();
+        guiKey = KeyBindingHelper.registerKeyBinding(
+            new KeyBinding("key.boatbot.gui", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_G, "category.boatbot"));"""
+    )
 
-# Załaduj zapisaną trasę przy inicjalizacji klienta.
-if "RouteMemory.load();" not in cs:
-    init_match = re.search(r"(public\s+void\s+onInitializeClient\s*\(\s*\)\s*\{)", cs)
-    if not init_match:
-        raise SystemExit("onInitializeClient() not found in BoatBotClient.java")
-    at = init_match.end()
-    cs = cs[:at] + "\n        RouteMemory.load();" + cs[at:]
+# Usuń K i L; J pozostaje jedynym skrótem sterującym autopilotem.
+cs = re.sub(r"\s*dumpKey\s*=\s*KeyBindingHelper\.registerKeyBinding\([\s\S]*?\);", "", cs, count=1)
+cs = re.sub(r"\s*lapKey\s*=\s*KeyBindingHelper\.registerKeyBinding\([\s\S]*?\);", "", cs, count=1)
+cs = re.sub(r"\s*while\s*\(dumpKey\.wasPressed\(\)\)\s*Autopilot\.dumpHotbar\(mc\);", "", cs, count=1)
+cs = re.sub(r"\s*while\s*\(lapKey\.wasPressed\(\)\)\s*LapTracker\.dump\(mc\);", "", cs, count=1)
 
-# Dodaj obsługę Right Shift na początku callbacku ticków.
-tick_match = re.search(r"ClientTickEvents\.(?:START|END)_CLIENT_TICK\.register\(mc\s*->\s*\{", cs)
-if not tick_match:
-    raise SystemExit("END_CLIENT_TICK callback not found in BoatBotClient.java")
 gui_logic = """
-            boolean guiDown = InputUtil.isKeyPressed(mc.getWindow().getHandle(), GLFW.GLFW_KEY_RIGHT_SHIFT);
-            if (guiDown && !guiWasDown && mc.currentScreen == null) {
-                mc.setScreen(new RouteMemoryScreen());
+            while (guiKey.wasPressed()) {
+                if (mc.currentScreen == null) mc.setScreen(new RouteMemoryScreen());
             }
-            guiWasDown = guiDown;
 """
-if "GLFW_KEY_RIGHT_SHIFT" not in cs:
-    at = tick_match.end()
-    cs = cs[:at] + gui_logic + cs[at:]
+if "while (guiKey.wasPressed())" not in cs:
+    tick_match = re.search(r"ClientTickEvents\.(?:START|END)_CLIENT_TICK\.register\(mc\s*->\s*\{", cs)
+    if not tick_match:
+        raise SystemExit("Client tick callback not found in BoatBotClient.java")
+    cs = cs[:tick_match.end()] + gui_logic + cs[tick_match.end():]
 
 # Playback ma pierwszeństwo przed autopilotem; nagrywanie zbiera pozycję łódki co tick.
 autopilot_call = "Autopilot.tick(mc);"
