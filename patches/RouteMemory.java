@@ -27,6 +27,7 @@ public final class RouteMemory {
     private static final List<Sample> recording = new ArrayList<>();
     private static List<Sample> route = new ArrayList<>();
     private static boolean recordingNow = false, playing = false;
+    private static boolean startedInBoat = false;
     private static int playbackIndex = 0;
 
     private static final class Sample {
@@ -70,19 +71,32 @@ public final class RouteMemory {
         if (route.isEmpty()) { message(mc, "Brak trasy. Najpierw nagraj ją klawiszem R."); return; }
         if (Autopilot.enabled) Autopilot.setEnabled(mc, false);
         playbackIndex = 0;
+        startedInBoat = false;
         playing = true;
-        message(mc, "Odtwarzanie ON — trasa zapętla się do wyjścia z łódki.");
+        message(mc, "Tryb trasy uzbrojony — gdy wsiądziesz do łódki, od razu ruszy.");
     }
 
     /** True means replay owns movement controls for this tick. */
     public static boolean tickPlayback(MinecraftClient mc) {
         if (!playing) return false;
         ClientPlayerEntity p = mc.player;
-        Entity boat = p == null ? null : p.getVehicle();
-        if (p == null || mc.world == null || !isBoat(boat)) {
+        if (p == null || mc.world == null) {
             stopPlayback(mc);
-            if (p != null) message(mc, "Wyjście z łódki — odtwarzanie zakończone.");
             return false;
+        }
+        Entity boat = p.getVehicle();
+        if (!isBoat(boat)) {
+            if (startedInBoat) {
+                stopPlayback(mc);
+                message(mc, "Wyjście z łódki — odtwarzanie zakończone.");
+            }
+            // Oczekuj na wejście do łódki. Nie przejmuj sterowania pieszo.
+            return false;
+        }
+        if (!startedInBoat) {
+            startedInBoat = true;
+            playbackIndex = 0;
+            message(mc, "Łódka wykryta — odtwarzam zapisaną trasę.");
         }
         if (route.isEmpty()) { stopPlayback(mc); return false; }
         if (playbackIndex >= route.size()) playbackIndex = 0;
@@ -132,6 +146,7 @@ public final class RouteMemory {
 
     private static void stopPlayback(MinecraftClient mc) {
         playing = false;
+        startedInBoat = false;
         playbackIndex = 0;
         releaseKeys(mc);
     }
