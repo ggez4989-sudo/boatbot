@@ -29,6 +29,7 @@ public final class RouteMemory {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Type LIST_TYPE = new TypeToken<List<Sample>>() {}.getType();
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("boatbot-route.json");
+    private static final Path SETTINGS_FILE = FabricLoader.getInstance().getConfigDir().resolve("boatbot-settings.json");
     private static final int MAX_SAMPLES = 72_000;
     private static final List<Sample> recording = new ArrayList<>();
     private static List<Sample> route = new ArrayList<>();
@@ -49,6 +50,14 @@ public final class RouteMemory {
     }
 
     public static void load() {
+        try {
+            if (Files.exists(SETTINGS_FILE)) {
+                double saved = Double.parseDouble(Files.readString(SETTINGS_FILE).trim());
+                if (Double.isFinite(saved)) lookAheadDistance = Math.max(2.0, Math.min(14.0, saved));
+            }
+        } catch (Exception e) {
+            System.err.println("[BoatBot] Settings load failed: " + e.getMessage());
+        }
         if (!Files.exists(FILE)) return;
         try {
             List<Sample> loaded = GSON.fromJson(Files.readString(FILE), LIST_TYPE);
@@ -267,6 +276,12 @@ public final class RouteMemory {
     public static double getLookAheadDistance() { return lookAheadDistance; }
     public static void adjustLookAhead(double delta) {
         lookAheadDistance = Math.max(2.0, Math.min(14.0, lookAheadDistance + delta));
+        try {
+            Files.createDirectories(SETTINGS_FILE.getParent());
+            Files.writeString(SETTINGS_FILE, Double.toString(lookAheadDistance));
+        } catch (IOException e) {
+            System.err.println("[BoatBot] Settings save failed: " + e.getMessage());
+        }
     }
 
     public static boolean isRecording() { return recordingNow; }
