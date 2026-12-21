@@ -91,10 +91,22 @@ public final class RouteMemoryScreen extends Screen {
         context.drawText(textRenderer, Text.literal("STATUS"), x + 27, top + 56, MUTED, false);
         context.drawText(textRenderer, Text.literal(status), x + 27, top + 66, statusColor, true);
 
-        int samples = RouteMemory.getRouteSamples();
+        int samples = RouteMemory.isRecording() ? RouteMemory.getRecordingSamples() : RouteMemory.getRouteSamples();
         String routeInfo = samples == 0 ? "Brak zapisanej trasy" : String.format("%,d próbek  •  %.1f s", samples, samples / 20.0);
         context.drawText(textRenderer, Text.literal("TRASA"), x + 16, top + 88, MUTED, false);
         context.drawText(textRenderer, Text.literal(routeInfo), x + 16, top + 101, TEXT, true);
+
+        // Regulowany look-ahead: krótszy = ciaśniejsze zakręty, dłuższy = płynniejsza jazda.
+        int settingY = top + 94;
+        int minusX = x + w - 76;
+        int plusX = x + w - 34;
+        context.fill(minusX, settingY, minusX + 20, settingY + 22, 0xFF293650);
+        context.fill(plusX, settingY, plusX + 20, settingY + 22, 0xFF293650);
+        context.drawCenteredTextWithShadow(textRenderer, Text.literal("−"), minusX + 10, settingY + 7, TEXT);
+        context.drawCenteredTextWithShadow(textRenderer, Text.literal("+"), plusX + 10, settingY + 7, TEXT);
+        context.drawCenteredTextWithShadow(textRenderer,
+            Text.literal(String.format(java.util.Locale.ROOT, "%.1fm", RouteMemory.getLookAheadDistance())),
+            x + w - 55, top + 84, CYAN);
 
         int bx = x + 14;
         int bw = w - 28;
@@ -130,6 +142,20 @@ public final class RouteMemoryScreen extends Screen {
         if (button != 0) return super.mouseClicked(mouseX, mouseY, button);
         int x = left() + 14;
         int w = panelWidth() - 28;
+        int panelX = left();
+        int panelW = panelWidth();
+        int panelTop = Math.max(8, height / 2 - 124);
+        int settingY = panelTop + 94;
+        int minusX = panelX + panelW - 76;
+        int plusX = panelX + panelW - 34;
+        if (inside(mouseX, mouseY, minusX, settingY, 20, 22)) {
+            RouteMemory.adjustLookAhead(-1.0);
+            return true;
+        }
+        if (inside(mouseX, mouseY, plusX, settingY, 20, 22)) {
+            RouteMemory.adjustLookAhead(1.0);
+            return true;
+        }
         int y = buttonTop();
 
         if (inside(mouseX, mouseY, x, y, w, 38)) {
