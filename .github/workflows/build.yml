@@ -33,35 +33,39 @@ jobs:
           elif [ -f boatbot-mod.zip ]; then
             unzip -oq boatbot-mod.zip -d extracted
           else
-            echo "ERROR: Nie znaleziono boatv5.zip ani boatbot-mod.zip."
-            echo "Pliki w repozytorium:"
+            echo "ERROR: Nie znaleziono archiwum projektu."
             find . -maxdepth 3 -type f | sort
             exit 1
           fi
-
           echo "=== ZAWARTOSC ARCHIWUM ==="
-          find extracted -maxdepth 6 -type f | sort
+          find extracted -maxdepth 8 -type f | sort
 
       - name: Find and build Gradle project
         shell: bash
         run: |
           set -euo pipefail
-
-          SETTINGS_FILE="$(find extracted -type f \\( -name settings.gradle -o -name settings.gradle.kts -o -name settings.gradle.dcl \\) -print -quit)"
-          BUILD_FILE="$(find extracted -type f \\( -name build.gradle -o -name build.gradle.kts -o -name build.gradle.dcl \\) -print -quit)"
+          SETTINGS_FILE="$(find extracted -type f -name settings.gradle -print -quit)"
+          if [ -z "$SETTINGS_FILE" ]; then
+            SETTINGS_FILE="$(find extracted -type f -name settings.gradle.kts -print -quit)"
+          fi
+          BUILD_FILE="$(find extracted -type f -name build.gradle -print -quit)"
+          if [ -z "$BUILD_FILE" ]; then
+            BUILD_FILE="$(find extracted -type f -name build.gradle.kts -print -quit)"
+          fi
 
           if [ -n "$SETTINGS_FILE" ]; then
             PROJECT_DIR="$(dirname "$SETTINGS_FILE")"
           elif [ -n "$BUILD_FILE" ]; then
             PROJECT_DIR="$(dirname "$BUILD_FILE")"
           else
-            echo "ERROR: Archiwum nie zawiera settings.gradle ani build.gradle."
-            echo "Pokazuję pełną strukturę wypakowanego projektu:"
+            echo "ERROR: Archiwum nie zawiera pliku Gradle."
             find extracted -maxdepth 8 -print | sort
             exit 1
           fi
 
           echo "Gradle project directory: $PROJECT_DIR"
+          echo "=== JAVA SOURCES ==="
+          find "$PROJECT_DIR/src" -type f -name '*.java' -print 2>/dev/null || true
           gradle --no-daemon -p "$PROJECT_DIR" build
 
           echo "=== WYGENEROWANE JAR ==="
