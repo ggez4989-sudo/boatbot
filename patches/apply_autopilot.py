@@ -318,14 +318,14 @@ if "guiWasDown" not in cs:
 
 # Załaduj zapisaną trasę przy inicjalizacji klienta.
 if "RouteMemory.load();" not in cs:
-    init_match = re.search(r"(public\\s+void\\s+onInitializeClient\\s*\\(\\s*\\)\\s*\\{)", cs)
+    init_match = re.search(r"(public\s+void\s+onInitializeClient\s*\(\s*\)\s*\{)", cs)
     if not init_match:
         raise SystemExit("onInitializeClient() not found in BoatBotClient.java")
     at = init_match.end()
     cs = cs[:at] + "\n        RouteMemory.load();" + cs[at:]
 
 # Dodaj obsługę Right Shift na początku callbacku ticków.
-tick_match = re.search(r"ClientTickEvents\\.END_CLIENT_TICK\\.register\\(mc\\s*->\\s*\\{", cs)
+tick_match = re.search(r"ClientTickEvents\.END_CLIENT_TICK\.register\(mc\s*->\s*\{", cs)
 if not tick_match:
     raise SystemExit("END_CLIENT_TICK callback not found in BoatBotClient.java")
 gui_logic = """
@@ -346,21 +346,19 @@ if autopilot_call not in cs:
 if "RouteMemory.tickPlayback(mc)" not in cs:
     cs = cs.replace(
         autopilot_call,
-        "if (RouteMemory.tickPlayback(mc)) return;\\n            " + autopilot_call,
+        "if (RouteMemory.tickPlayback(mc)) return;\n            " + autopilot_call,
         1
     )
 if "RouteMemory.recordTick(mc);" not in cs:
-    cs = cs.replace(autopilot_call, autopilot_call + "\\n            RouteMemory.recordTick(mc);", 1)
+    cs = cs.replace(autopilot_call, autopilot_call + "\n            RouteMemory.recordTick(mc);", 1)
 
-# Usuń ewentualne pozostałości dawnych skrótów R/B — te funkcje są tylko w GUI.
-cs = re.sub(r"^.*(?:recordRouteKey|playRouteKey|GLFW_KEY_[RB]).*\\n", "", cs, flags=re.MULTILINE)
 client.write_text(cs, encoding="utf-8")
 
 # Nie pokazuj już skrótów R/B w opisach klawiszy.
 for lang_path in project_roots[0].glob("src/main/resources/assets/*/lang/*.json"):
     try:
         lang_text = lang_path.read_text(encoding="utf-8")
-        lang_text = re.sub(r'^\\s*"key\\.boatbot\\.(?:record_route|play_route)"\\s*:\\s*"[^"]*"\\s*,?\\s*\\n', "", lang_text, flags=re.MULTILINE)
+        lang_text = re.sub(r'^\s*"key\.boatbot\.(?:record_route|play_route)"\s*:\s*"[^"]*"\s*,?\s*\n', "", lang_text, flags=re.MULTILINE)
         lang_path.write_text(lang_text, encoding="utf-8")
     except (OSError, UnicodeError):
         pass
