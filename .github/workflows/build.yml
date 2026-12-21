@@ -122,6 +122,7 @@ jobs:
 
           Konfiguracja autopilota: .minecraft/config/boatbot.json
           Zapis trasy: .minecraft/config/boatbot-route.json
+          Ustawienia panelu: .minecraft/config/boatbot-settings.json
           Power-upy są rozpoznawane po ID z konfiguracji i nazwie przedmiotu.
           Autopilot czeka, aż gracz wsiądzie do łódki.
           EOF
