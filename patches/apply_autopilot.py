@@ -1,5 +1,6 @@
 from pathlib import Path
 import re
+import json
 
 matches = list(Path("extracted").glob("**/src/main/java/com/example/boatbot/Autopilot.java"))
 if len(matches) != 1:
@@ -362,7 +363,12 @@ for lang_path in project_roots[0].glob("src/main/resources/assets/*/lang/*.json"
     try:
         lang_text = lang_path.read_text(encoding="utf-8")
         lang_text = re.sub(r'^\s*"key\.boatbot\.(?:record_route|play_route)"\s*:\s*"[^"]*"\s*,?\s*\n', "", lang_text, flags=re.MULTILINE)
-        lang_path.write_text(lang_text, encoding="utf-8")
+        try:
+            lang_data = json.loads(lang_text)
+            lang_data["key.boatbot.gui"] = "Open BoatBot menu"
+            lang_path.write_text(json.dumps(lang_data, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+        except json.JSONDecodeError:
+            lang_path.write_text(lang_text, encoding="utf-8")
     except (OSError, UnicodeError):
         pass
 
