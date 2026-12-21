@@ -44,7 +44,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          patch -d extracted -p1 < patches/boatbot-ice-scan.patch
+          python patches/apply_autopilot.py
           echo "Ice-map scanning and smooth steering patch applied."
 
       - name: Find and build Gradle project
