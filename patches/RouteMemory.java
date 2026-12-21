@@ -8,6 +8,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.entity.Entity;
 import net.minecraft.text.Text;
+import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 
 import java.io.IOException;
@@ -17,23 +18,32 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Records actual boat-control inputs and replays them in a loop until dismount. */
+/**
+ * Records the boat's trajectory and follows that trajectory during playback.
+ * Steering is calculated from the boat's current position to a look-ahead
+ * point on the recorded path; recorded positions are not merely displayed.
+ */
 public final class RouteMemory {
     private RouteMemory() {}
+
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Type LIST_TYPE = new TypeToken<List<Sample>>() {}.getType();
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("boatbot-route.json");
     private static final int MAX_SAMPLES = 72_000;
     private static final List<Sample> recording = new ArrayList<>();
     private static List<Sample> route = new ArrayList<>();
-    private static boolean recordingNow = false, playing = false;
-    private static boolean startedInBoat = false;
-    private static int playbackIndex = 0;
+
+    private static boolean recordingNow;
+    private static boolean playing;
+    private static boolean startedInBoat;
+    private static int playbackIndex;
+    private static int actionIndex;
 
     private static final class Sample {
         double x, y, z;
+        double speed;
         float yaw;
-        boolean forward, back, left, right, sneak, use, attack;
+        boolean forward, back, sneak, use, attack;
         int selectedSlot;
     }
 
@@ -48,7 +58,10 @@ public final class RouteMemory {
     }
 
     public static void toggleRecording(MinecraftClient mc) {
-        if (recordingNow) { finishRecording(mc, "Trasa zapisana"); return; }
+        if (recordingNow) {
+            finishRecording(mc, "Trasa zapisana");
+            return;
+        }
         if (mc.player == null || !isBoat(mc.player.getVehicle())) {
             message(mc, "Wsiądź do łódki przed nagrywaniem.");
             return;
@@ -57,7 +70,7 @@ public final class RouteMemory {
         if (Autopilot.enabled) Autopilot.setEnabled(mc, false);
         recording.clear();
         recordingNow = true;
-        message(mc, "Nagrywanie ON — kliknij przycisk nagrywania ponownie, aby zapisać.");
+        message(mc, "Nagrywanie trajektorii ON — zapisuję pozycję, kierunek i prędkość co tick.");
     }
 
     public static void togglePlayback(MinecraftClient mc) {
@@ -68,86 +81,175 @@ public final class RouteMemory {
         }
         if (recordingNow) finishRecording(mc, "Nagrywanie zakończone");
         if (route.isEmpty()) load();
-        if (route.isEmpty()) { message(mc, "Brak trasy. Najpierw nagraj ją przyciskiem w GUI."); return; }
+        if (route.isEmpty()) {
+            message(mc, "Brak trasy. Najpierw nagraj ją przyciskiem w GUI.");
+            return;
+        }
         if (Autopilot.enabled) Autopilot.setEnabled(mc, false);
         playbackIndex = 0;
+        actionIndex = 0;
         startedInBoat = false;
         playing = true;
-        message(mc, "Tryb trasy uzbrojony — gdy wsiądziesz do łódki, od razu ruszy.");
+        message(mc, "Trasa uzbrojona — czekam, aż wsiądziesz do łódki.");
     }
 
-    /** True means replay owns movement controls for this tick. */
+    /** Playback owns movement controls while the player is in the boat. */
     public static boolean tickPlayback(MinecraftClient mc) {
         if (!playing) return false;
-        ClientPlayerEntity p = mc.player;
-        if (p == null || mc.world == null) {
+        ClientPlayerEntity player = mc.player;
+        if (player == null || mc.world == null) {
             stopPlayback(mc);
             return false;
         }
-        Entity boat = p.getVehicle();
+
+        Entity boat = player.getVehicle();
         if (!isBoat(boat)) {
             if (startedInBoat) {
                 stopPlayback(mc);
                 message(mc, "Wyjście z łódki — odtwarzanie zakończone.");
             }
-            // Oczekuj na wejście do łódki. Nie przejmuj sterowania pieszo.
             return false;
         }
+
+        if (route.isEmpty()) {
+            stopPlayback(mc);
+            return false;
+        }
+
+        Vec3d position = boat.getPos();
         if (!startedInBoat) {
             startedInBoat = true;
-            playbackIndex = 0;
-            message(mc, "Łódka wykryta — odtwarzam zapisaną trasę.");
+            playbackIndex = findNearest(position, 0, Math.min(route.size(), 80));
+            actionIndex = playbackIndex;
+            message(mc, "Łódka wykryta — odtwarzam zapisaną trajektorię.");
         }
-        if (route.isEmpty()) { stopPlayback(mc); return false; }
-        if (playbackIndex >= route.size()) playbackIndex = 0;
-        Sample s = route.get(playbackIndex++);
-        mc.options.forwardKey.setPressed(s.forward);
-        mc.options.backKey.setPressed(s.back);
-        mc.options.leftKey.setPressed(s.left);
-        mc.options.rightKey.setPressed(s.right);
-        mc.options.sneakKey.setPressed(s.sneak);
-        mc.options.useKey.setPressed(s.use);
-        mc.options.attackKey.setPressed(s.attack);
-        if (s.selectedSlot >= 0 && s.selectedSlot < 9) p.getInventory().selectedSlot = s.selectedSlot;
+
+        // Find the closest point only in a short forward window. This prevents
+        // jumping backwards to an earlier, nearby part of a winding track.
+        int end = Math.min(route.size(), playbackIndex + 32);
+        int nearest = findNearest(position, playbackIndex, end);
+        if (nearest >= playbackIndex) playbackIndex = nearest;
+
+        // Once the recorded lap ends, start following it again from the start.
+        if (playbackIndex >= route.size() - 2) {
+            playbackIndex = 0;
+            actionIndex = 0;
+        }
+
+        int targetIndex = findLookAheadIndex(playbackIndex, 5.0);
+        Sample target = route.get(targetIndex);
+        double dx = target.x - position.x;
+        double dz = target.z - position.z;
+
+        // Minecraft yaw: 0 points toward +Z; positive yaw turns toward -X.
+        float desiredYaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+        float yawError = MathHelper.wrapDegrees(desiredYaw - boat.getYaw());
+
+        // Steering deadband plus proportional strength avoids constant twitching.
+        boolean steerRight = yawError > 3.0f;
+        boolean steerLeft = yawError < -3.0f;
+        mc.options.leftKey.setPressed(steerLeft);
+        mc.options.rightKey.setPressed(steerRight);
+
+        // Follow the recorded forward/reverse intent; the saved coordinates
+        // determine steering, not the old key presses.
+        Sample action = route.get(Math.min(playbackIndex, route.size() - 1));
+        mc.options.forwardKey.setPressed(action.forward || (!action.forward && !action.back));
+        mc.options.backKey.setPressed(action.back);
+        mc.options.sneakKey.setPressed(action.sneak);
+        mc.options.useKey.setPressed(action.use);
+        mc.options.attackKey.setPressed(action.attack);
+        if (action.selectedSlot >= 0 && action.selectedSlot < 9) {
+            player.getInventory().selectedSlot = action.selectedSlot;
+        }
+
         return true;
     }
 
-    /** Capture the controls after the rest of the client tick has updated them. */
+    private static int findNearest(Vec3d position, int from, int toExclusive) {
+        int best = Math.max(0, Math.min(from, route.size() - 1));
+        double bestDistance = Double.POSITIVE_INFINITY;
+        int end = Math.max(from + 1, Math.min(toExclusive, route.size()));
+        for (int i = Math.max(0, from); i < end; i++) {
+            Sample sample = route.get(i);
+            double dx = sample.x - position.x;
+            double dz = sample.z - position.z;
+            double distance = dx * dx + dz * dz;
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                best = i;
+            }
+        }
+        return best;
+    }
+
+    /** Select a point roughly distance blocks ahead along the recorded curve. */
+    private static int findLookAheadIndex(int from, double lookAheadDistance) {
+        int index = Math.max(0, Math.min(from, route.size() - 1));
+        double travelled = 0.0;
+        while (index < route.size() - 1 && travelled < lookAheadDistance) {
+            Sample a = route.get(index);
+            Sample b = route.get(index + 1);
+            double dx = b.x - a.x;
+            double dz = b.z - a.z;
+            travelled += Math.sqrt(dx * dx + dz * dz);
+            index++;
+        }
+        return index;
+    }
+
+    /** Capture the actual boat trajectory after the client tick updates. */
     public static void recordTick(MinecraftClient mc) {
         if (!recordingNow) return;
-        ClientPlayerEntity p = mc.player;
-        Entity boat = p == null ? null : p.getVehicle();
-        if (p == null || !isBoat(boat)) { finishRecording(mc, "Wyjście z łódki — trasa zapisana"); return; }
-        if (recording.size() >= MAX_SAMPLES) { finishRecording(mc, "Limit nagrania — trasa zapisana"); return; }
-        Sample s = new Sample();
-        Vec3d pos = boat.getPos();
-        s.x = pos.x; s.y = pos.y; s.z = pos.z; s.yaw = boat.getYaw();
-        s.forward = mc.options.forwardKey.isPressed();
-        s.back = mc.options.backKey.isPressed();
-        s.left = mc.options.leftKey.isPressed();
-        s.right = mc.options.rightKey.isPressed();
-        s.sneak = mc.options.sneakKey.isPressed();
-        s.use = mc.options.useKey.isPressed();
-        s.attack = mc.options.attackKey.isPressed();
-        s.selectedSlot = p.getInventory().selectedSlot;
-        recording.add(s);
+        ClientPlayerEntity player = mc.player;
+        Entity boat = player == null ? null : player.getVehicle();
+        if (player == null || !isBoat(boat)) {
+            finishRecording(mc, "Wyjście z łódki — trasa zapisana");
+            return;
+        }
+        if (recording.size() >= MAX_SAMPLES) {
+            finishRecording(mc, "Limit nagrania — trasa zapisana");
+            return;
+        }
+
+        Sample sample = new Sample();
+        Vec3d position = boat.getPos();
+        Vec3d velocity = boat.getVelocity();
+        sample.x = position.x;
+        sample.y = position.y;
+        sample.z = position.z;
+        sample.yaw = boat.getYaw();
+        sample.speed = Math.sqrt(velocity.x * velocity.x + velocity.z * velocity.z);
+        sample.forward = mc.options.forwardKey.isPressed();
+        sample.back = mc.options.backKey.isPressed();
+        sample.sneak = mc.options.sneakKey.isPressed();
+        sample.use = mc.options.useKey.isPressed();
+        sample.attack = mc.options.attackKey.isPressed();
+        sample.selectedSlot = player.getInventory().selectedSlot;
+        recording.add(sample);
     }
 
     private static void finishRecording(MinecraftClient mc, String status) {
         recordingNow = false;
-        if (recording.isEmpty()) { message(mc, "Puste nagranie — nic nie zapisano."); return; }
+        if (recording.isEmpty()) {
+            message(mc, "Puste nagranie — nic nie zapisano.");
+            return;
+        }
         try {
             Files.createDirectories(FILE.getParent());
             Files.writeString(FILE, GSON.toJson(recording));
             route = new ArrayList<>(recording);
-            message(mc, status + " (" + route.size() + " ticków).");
-        } catch (IOException e) { message(mc, "Błąd zapisu trasy: " + e.getMessage()); }
+            message(mc, status + " (" + route.size() + " próbek trajektorii).");
+        } catch (IOException e) {
+            message(mc, "Błąd zapisu trasy: " + e.getMessage());
+        }
     }
 
     private static void stopPlayback(MinecraftClient mc) {
         playing = false;
         startedInBoat = false;
         playbackIndex = 0;
+        actionIndex = 0;
         releaseKeys(mc);
     }
 
@@ -161,13 +263,15 @@ public final class RouteMemory {
         mc.options.attackKey.setPressed(false);
     }
 
-    private static boolean isBoat(Entity e) {
-        if (e == null) return false;
-        String path = net.minecraft.registry.Registries.ENTITY_TYPE.getId(e.getType()).getPath();
+    private static boolean isBoat(Entity entity) {
+        if (entity == null) return false;
+        String path = net.minecraft.registry.Registries.ENTITY_TYPE.getId(entity.getType()).getPath();
         return path.endsWith("boat") || path.endsWith("raft");
     }
 
     private static void message(MinecraftClient mc, String value) {
-        if (mc.player != null) mc.player.sendMessage(Text.literal("[BoatBot] " + value), false);
+        if (mc.player != null) {
+            mc.player.sendMessage(Text.literal("[BoatBot] " + value), false);
+        }
     }
 }
