@@ -91,3 +91,40 @@ jobs:
           name: BoatBot-1.21.4
           path: extracted/**/build/libs/*.jar
           if-no-files-found: error
+
+      - name: Assemble full client package
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist/BoatBot-1.21.4/mods
+          MOD_JAR="$(find extracted -path '*/build/libs/*.jar' -type f ! -name '*-sources.jar' ! -name '*-dev.jar' -print -quit)"
+          test -n "$MOD_JAR"
+          cp "$MOD_JAR" dist/BoatBot-1.21.4/mods/boatbot-1.0.0.jar
+          curl --fail --location --retry 3 \
+            "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.119.3+1.21.4/fabric-api-0.119.3+1.21.4.jar" \
+            --output dist/BoatBot-1.21.4/mods/fabric-api-0.119.3+1.21.4.jar
+          cat > dist/BoatBot-1.21.4/INSTALACJA.txt <<'EOF'
+          BOATBOT — Minecraft Java 1.21.4
+
+          1. Zainstaluj Fabric Loader dla Minecraft 1.21.4 (Java 21).
+          2. Skopiuj OBA pliki .jar z folderu mods do .minecraft/mods.
+          3. Uruchom profil Fabric 1.21.4.
+
+          Sterowanie:
+          J — autopilot ON/OFF
+          K — wypisz identyfikatory przedmiotów z hotbara (do konfiguracji power-upów)
+          L — pokaż odczytane okrążenia / scoreboard
+
+          Konfiguracja: .minecraft/config/boatbot.json
+          Power-upy są rozpoznawane po ID z konfiguracji i nazwie przedmiotu.
+          Autopilot czeka, aż gracz wsiądzie do łódki.
+          EOF
+          (cd dist && zip -qr BoatBot-1.21.4-full.zip BoatBot-1.21.4)
+          ls -lh dist/BoatBot-1.21.4-full.zip dist/BoatBot-1.21.4/mods/*.jar
+
+      - name: Upload full client package
+        uses: actions/upload-artifact@v4
+        with:
+          name: BoatBot-1.21.4-FULL
+          path: dist/BoatBot-1.21.4-full.zip
+          if-no-files-found: error
