@@ -122,5 +122,61 @@ replace_once(
     "ice scanner"
 )
 
+
+replace_once(
+    """        if (boat == null || !isBoat(boat)) {
+            status = "ON (czekam na łódkę)";
+            haveLastYaw = false;
+            refInit = false;   // nowa jazda = nowy kierunek trasy
+            return;
+        }""",
+    """        if (boat == null || !isBoat(boat)) {
+            // Czekaj bez poruszania graczem, dopóki nie wsiądzie do łódki.
+            mc.options.forwardKey.setPressed(false);
+            mc.options.backKey.setPressed(false);
+            mc.options.leftKey.setPressed(false);
+            mc.options.rightKey.setPressed(false);
+            mc.options.sneakKey.setPressed(false);
+            sneaking = false;
+            sneakHold = 0;
+            status = "ON (czekam na wejście do łódki)";
+            haveLastYaw = false;
+            refInit = false;
+            steeringState = 0;
+            return;
+        }""",
+    "wait for boat"
+)
+replace_once(
+    """    private static void add(Set<String> have, Config c, ItemStack s) {
+        if (s.isEmpty()) return;
+        String type = c.powerups.get(Registries.ITEM.getId(s.getItem()).toString());
+        if (type != null) have.add(type.toUpperCase());
+    }""",
+    """    private static void add(Set<String> have, Config c, ItemStack s) {
+        if (s.isEmpty()) return;
+        String id = Registries.ITEM.getId(s.getItem()).toString();
+        String type = c.powerups.get(id);
+        if (type != null) {
+            have.add(type.toUpperCase(java.util.Locale.ROOT));
+            return;
+        }
+        // Wykrywaj nazwy power-upów eventowych, nawet przy niestandardowych ID.
+        String name = s.getName().getString().toLowerCase(java.util.Locale.ROOT);
+        if (name.contains("triple turbo")) have.add("TRIPLE_TURBO");
+        else if (name.contains("turbo")) have.add("TURBO");
+        else if (name.contains("star of bethlehem") || name.contains("gwiazda betlejemska")) have.add("TURBO");
+        else if (name.contains("golden bell") || name.contains("złoty dzwon") || name.contains("zloty dzwon")) have.add("BELL");
+        else if (name.contains("bell") || name.contains("dzwon")) have.add("BELL");
+        else if (name.contains("grinch ball") || name.contains("grinchowa kula")) have.add("BALL");
+    }""",
+    "powerup name detection"
+)
+replace_once(
+    """            (have.contains("TURBO") && (last || (front >= c.lookAhead * 0.8 && Math.abs(heading) <= 12)));""",
+    """            ((have.contains("TURBO") || have.contains("TRIPLE_TURBO")) && (last || (front >= c.lookAhead * 0.8 && Math.abs(heading) <= 12)));""",
+    "triple turbo activation"
+)
+
 p.write_text(s, encoding="utf-8")
 print(f"Applied autopilot patch to {p}")
