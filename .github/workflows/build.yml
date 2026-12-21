@@ -40,6 +40,13 @@ jobs:
           echo "=== ZAWARTOSC ARCHIWUM ==="
           find extracted -maxdepth 8 -type f | sort
 
+      - name: Upload original project sources
+        uses: actions/upload-artifact@v4
+        with:
+          name: BoatBot-source
+          path: extracted/
+          if-no-files-found: error
+
       - name: Apply improved ice-scanning autopilot
         shell: bash
         run: |
