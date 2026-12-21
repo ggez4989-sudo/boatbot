@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 
 matches = list(Path("extracted").glob("**/src/main/java/com/example/boatbot/Autopilot.java"))
 if len(matches) != 1:
