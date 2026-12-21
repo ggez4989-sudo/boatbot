@@ -307,20 +307,31 @@ if len(client_files) != 1:
 client = client_files[0]
 cs = client.read_text(encoding="utf-8")
 
-# GUI jest zwykłym keybindem Fabric/Minecraft: domyślnie G,
-# użytkownik może zmienić go w Options -> Controls -> Key Binds.
+# GUI keybind: zawsze rejestruj G na początku onInitializeClient(),
+# zanim zostanie podpięty callback ticków. Nie polegaj na obecności tekstu
+# "key.boatbot.gui" ani na konkretnym miejscu wywołania RouteMemory.load().
 if "private static KeyBinding guiKey;" not in cs:
-    cs = cs.replace(
-        "public class BoatBotClient implements ClientModInitializer {",
-        "public class BoatBotClient implements ClientModInitializer {\n    private static KeyBinding guiKey;"
-    )
-if "key.boatbot.gui" not in cs:
-    cs = cs.replace(
-        "        RouteMemory.load();",
-        """        RouteMemory.load();
+    class_match = re.search(r"public class BoatBotClient implements ClientModInitializer \\{", cs)
+    if not class_match:
+        raise SystemExit("BoatBotClient class declaration not found")
+    cs = cs[:class_match.end()] + "\\n    private static KeyBinding guiKey;" + cs[class_match.end():]
+
+# Usuń ewentualne wcześniejsze rejestracje, aby nie dublować keybindu.
+cs = re.sub(
+    r"\\s*guiKey\\s*=\\s*KeyBindingHelper\\.registerKeyBinding\\(\\s*"
+    r"new KeyBinding\\(\\"key\\.boatbot\\.gui\\"[\\s\\S]*?\\)\\);",
+    "",
+    cs
+)
+
+init_match = re.search(r"public void onInitializeClient\\s*\\(\\s*\\)\\s*\\{", cs)
+if not init_match:
+    raise SystemExit("onInitializeClient() method not found")
+registration = """
         guiKey = KeyBindingHelper.registerKeyBinding(
-            new KeyBinding("key.boatbot.gui", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_G, "category.boatbot"));"""
-    )
+            new KeyBinding("key.boatbot.gui", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_G, "category.boatbot"));
+"""
+cs = cs[:init_match.end()] + registration + cs[init_match.end():]
 
 # Usuń K i L; J pozostaje jedynym skrótem sterującym autopilotem.
 cs = re.sub(r"\s*dumpKey\s*=\s*KeyBindingHelper\.registerKeyBinding\([\s\S]*?\);", "", cs, count=1)
@@ -329,8 +340,10 @@ cs = re.sub(r"\s*while\s*\(dumpKey\.wasPressed\(\)\)\s*Autopilot\.dumpHotbar\(mc
 cs = re.sub(r"\s*while\s*\(lapKey\.wasPressed\(\)\)\s*LapTracker\.dump\(mc\);", "", cs, count=1)
 
 gui_logic = """
-            while (guiKey.wasPressed()) {
-                if (mc.currentScreen == null) mc.setScreen(new RouteMemoryScreen());
+            if (guiKey != null) {
+                while (guiKey.wasPressed()) {
+                    if (mc.currentScreen == null) mc.setScreen(new RouteMemoryScreen());
+                }
             }
 """
 if "while (guiKey.wasPressed())" not in cs:
