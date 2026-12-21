@@ -355,6 +355,10 @@ if "RouteMemory.recordTick(mc);" not in cs:
 
 client.write_text(cs, encoding="utf-8")
 
+project_roots = [parent for parent in p.parents if (parent / "src/main/resources").is_dir()]
+if len(project_roots) != 1:
+    raise SystemExit(f"Expected one Gradle project root for language resources, found {len(project_roots)}")
+
 # Nie pokazuj już skrótów R/B w opisach klawiszy.
 for lang_path in project_roots[0].glob("src/main/resources/assets/*/lang/*.json"):
     try:
