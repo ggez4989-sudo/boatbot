@@ -28,6 +28,8 @@ replace_once(
     private static boolean mapReady = false;
     private static int scanCooldown = 0;
     private static int mapCenterX = Integer.MIN_VALUE, mapCenterZ = Integer.MIN_VALUE;
+    private static boolean scanActive = false;
+    private static int scanX, scanZ, scanBaseY;
     private static int steeringState = 0; // -1 lewo, 0 prosto, +1 prawo
 """,
     "state"
@@ -43,10 +45,11 @@ replace_once(
         Vec3d pos = boat.getPos();
         // Skan mapy przed wyborem linii jazdy; odświeżenie co 10 s lub po przesunięciu.
         int px = MathHelper.floor(pos.x), pz = MathHelper.floor(pos.z);
-        if (!mapReady || scanCooldown <= 0 || Math.abs(px - mapCenterX) > 24 || Math.abs(pz - mapCenterZ) > 24) {
-            scanIce(world, new BlockPos(px, MathHelper.floor(pos.y - 0.3), pz));
+        if (!scanActive && (!mapReady || scanCooldown <= 0 || Math.abs(px - mapCenterX) > 24 || Math.abs(pz - mapCenterZ) > 24)) {
+            startIceScan(new BlockPos(px, MathHelper.floor(pos.y - 0.3), pz));
             scanCooldown = 200;
-        } else scanCooldown--;
+        } else if (!scanActive && scanCooldown > 0) scanCooldown--;
+        if (scanActive) scanIceStep(world, 512);
 """,
     "initial scan"
 )
@@ -88,27 +91,47 @@ replace_once(
         return (((long) x) << 32) ^ (z & 0xffffffffL);
     }
 
-    /** Skanuje załadowany teren wokół łódki, bez doczytywania nowych chunków. */
-    private static void scanIce(ClientWorld world, BlockPos center) {
+    /** Rozpoczyna skan; właściwe odczyty są rozłożone na kolejne ticki gry. */
+    private static void startIceScan(BlockPos center) {
         iceMap.clear();
-        final int radius = 64;
-        final int baseY = center.getY();
+        scanX = center.getX() - 64;
+        scanZ = center.getZ() - 64;
+        scanBaseY = center.getY();
+        mapCenterX = center.getX();
+        mapCenterZ = center.getZ();
+        mapReady = false;
+        scanActive = true;
+    }
+
+    /** Skanuje maksymalnie limit kolumn X/Z na tick, aby nie powodować przycięć. */
+    private static void scanIceStep(ClientWorld world, int limit) {
         BlockPos.Mutable mutable = new BlockPos.Mutable();
-        for (int x = center.getX() - radius; x <= center.getX() + radius; x++) {
-            for (int z = center.getZ() - radius; z <= center.getZ() + radius; z++) {
-                if (!world.isChunkLoaded(x >> 4, z >> 4)) continue;
-                for (int y = baseY - 2; y <= baseY + 2; y++) {
-                    mutable.set(x, y, z);
-                    if (world.getBlockState(mutable).isIn(BlockTags.ICE)) {
-                        iceMap.put(iceKey(x, z), y);
-                        break;
-                    }
+        int maxX = mapCenterX + 64;
+        int maxZ = mapCenterZ + 64;
+        int processed = 0;
+        while (scanActive && processed < limit) {
+            if (scanX > maxX) {
+                scanActive = false;
+                mapReady = true;
+                break;
+            }
+            int x = scanX;
+            int z = scanZ;
+            scanZ++;
+            if (scanZ > maxZ) {
+                scanZ = mapCenterZ - 64;
+                scanX++;
+            }
+            processed++;
+            if (!world.isChunkLoaded(x >> 4, z >> 4)) continue;
+            for (int y = scanBaseY - 2; y <= scanBaseY + 2; y++) {
+                mutable.set(x, y, z);
+                if (world.getBlockState(mutable).isIn(BlockTags.ICE)) {
+                    iceMap.put(iceKey(x, z), y);
+                    break;
                 }
             }
         }
-        mapCenterX = center.getX();
-        mapCenterZ = center.getZ();
-        mapReady = true;
     }
 
     private static boolean isIce(ClientWorld w, double x, double y, double z) {
