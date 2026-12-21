@@ -305,39 +305,64 @@ if len(client_files) != 1:
 client = client_files[0]
 cs = client.read_text(encoding="utf-8")
 
-def client_replace(old, new, label):
-    global cs
-    count = cs.count(old)
-    if count != 1:
-        raise SystemExit(f"BoatBotClient patch mismatch for {label}: expected 1 match, got {count}")
-    cs = cs.replace(old, new, 1)
+# Right Shift otwiera GUI; nagrywanie i odtwarzanie są WYŁĄCZNIE przyciskami GUI.
+class_marker = "public class BoatBotClient"
+class_pos = cs.find(class_marker)
+if class_pos < 0:
+    raise SystemExit("BoatBotClient class declaration not found")
+brace_pos = cs.find("{", class_pos)
+if brace_pos < 0:
+    raise SystemExit("BoatBotClient class body not found")
+if "guiWasDown" not in cs:
+    cs = cs[:brace_pos + 1] + "\n    private static boolean guiWasDown = false;\n" + cs[brace_pos + 1:]
 
-client_replace(
-    "private static KeyBinding toggleKey, dumpKey, lapKey;",
-    "private static KeyBinding toggleKey, dumpKey, lapKey, recordRouteKey, playRouteKey, guiKey;",
-    "route key fields"
-)
-client_replace(
-    '        lapKey = KeyBindingHelper.registerKeyBinding(\n            new KeyBinding("key.boatbot.lapdump", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_L, "category.boatbot"));',
-    '        lapKey = KeyBindingHelper.registerKeyBinding(\n            new KeyBinding("key.boatbot.lapdump", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_L, "category.boatbot"));\n        RouteMemory.load();',
-    "route memory initialization"
-)
-client_replace(
-    '            while (lapKey.wasPressed()) LapTracker.dump(mc);\n            boolean guiDown = InputUtil.isKeyPressed(mc.getWindow().getHandle(), GLFW.GLFW_KEY_RIGHT_SHIFT);\n            if (guiDown && !guiWasDown && mc.currentScreen == null) mc.setScreen(new RouteMemoryScreen());\n            guiWasDown = guiDown;\n            LapTracker.tick(mc);\n            if (RouteMemory.tickPlayback(mc)) return;\n            Autopilot.tick(mc);\n            RouteMemory.recordTick(mc);',
-    "GUI-only route controls"
-)
+# Załaduj zapisaną trasę przy inicjalizacji klienta.
+if "RouteMemory.load();" not in cs:
+    init_match = re.search(r"(public\\s+void\\s+onInitializeClient\\s*\\(\\s*\\)\\s*\\{)", cs)
+    if not init_match:
+        raise SystemExit("onInitializeClient() not found in BoatBotClient.java")
+    at = init_match.end()
+    cs = cs[:at] + "\n        RouteMemory.load();" + cs[at:]
+
+# Dodaj obsługę Right Shift na początku callbacku ticków.
+tick_match = re.search(r"ClientTickEvents\\.END_CLIENT_TICK\\.register\\(mc\\s*->\\s*\\{", cs)
+if not tick_match:
+    raise SystemExit("END_CLIENT_TICK callback not found in BoatBotClient.java")
+gui_logic = """
+            boolean guiDown = InputUtil.isKeyPressed(mc.getWindow().getHandle(), GLFW.GLFW_KEY_RIGHT_SHIFT);
+            if (guiDown && !guiWasDown && mc.currentScreen == null) {
+                mc.setScreen(new RouteMemoryScreen());
+            }
+            guiWasDown = guiDown;
+"""
+if "GLFW_KEY_RIGHT_SHIFT" not in cs:
+    at = tick_match.end()
+    cs = cs[:at] + gui_logic + cs[at:]
+
+# Playback ma pierwszeństwo przed autopilotem; nagrywanie zbiera pozycję łódki co tick.
+autopilot_call = "Autopilot.tick(mc);"
+if autopilot_call not in cs:
+    raise SystemExit("Autopilot.tick(mc) call not found in client tick callback")
+if "RouteMemory.tickPlayback(mc)" not in cs:
+    cs = cs.replace(
+        autopilot_call,
+        "if (RouteMemory.tickPlayback(mc)) return;\\n            " + autopilot_call,
+        1
+    )
+if "RouteMemory.recordTick(mc);" not in cs:
+    cs = cs.replace(autopilot_call, autopilot_call + "\\n            RouteMemory.recordTick(mc);", 1)
+
+# Usuń ewentualne pozostałości dawnych skrótów R/B — te funkcje są tylko w GUI.
+cs = re.sub(r"^.*(?:recordRouteKey|playRouteKey|GLFW_KEY_[RB]).*\\n", "", cs, flags=re.MULTILINE)
 client.write_text(cs, encoding="utf-8")
 
-project_roots = [parent for parent in p.parents if (parent / "src/main/resources").is_dir()]
-if len(project_roots) != 1:
-    raise SystemExit(f"Expected one Gradle project root for language resources, found {len(project_roots)}")
-lang_files = [project_roots[0] / "src/main/resources/assets/boatbot/lang/en_us.json"]
-if lang_files[0].is_file():
-    lang = lang_files[0]
-    data = lang.read_text(encoding="utf-8")
-    data = data.rstrip()
-    if data.endswith("}"):
-        data = data[:-1].rstrip() + ',\n  "key.boatbot.record_route": "Record / save boat route (R)",\n  "key.boatbot.play_route": "Play / stop saved route (B)"\n}\n'
-        lang.write_text(data, encoding="utf-8")
+# Nie pokazuj już skrótów R/B w opisach klawiszy.
+for lang_path in project_roots[0].glob("src/main/resources/assets/*/lang/*.json"):
+    try:
+        lang_text = lang_path.read_text(encoding="utf-8")
+        lang_text = re.sub(r'^\\s*"key\\.boatbot\\.(?:record_route|play_route)"\\s*:\\s*"[^"]*"\\s*,?\\s*\\n', "", lang_text, flags=re.MULTILINE)
+        lang_path.write_text(lang_text, encoding="utf-8")
+    except (OSError, UnicodeError):
+        pass
 
 print(f"Applied autopilot and route-memory patches to {p}")
