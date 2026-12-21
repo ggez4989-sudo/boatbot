@@ -38,6 +38,7 @@ public final class RouteMemory {
     private static boolean startedInBoat;
     private static int playbackIndex;
     private static int actionIndex;
+    private static double lookAheadDistance = 5.0;
 
     private static final class Sample {
         double x, y, z;
@@ -136,7 +137,7 @@ public final class RouteMemory {
             actionIndex = 0;
         }
 
-        int targetIndex = findLookAheadIndex(playbackIndex, 5.0);
+        int targetIndex = findLookAheadIndex(playbackIndex, lookAheadDistance);
         Sample target = route.get(targetIndex);
         double dx = target.x - position.x;
         double dz = target.z - position.z;
@@ -261,6 +262,11 @@ public final class RouteMemory {
         mc.options.sneakKey.setPressed(false);
         mc.options.useKey.setPressed(false);
         mc.options.attackKey.setPressed(false);
+    }
+
+    public static double getLookAheadDistance() { return lookAheadDistance; }
+    public static void adjustLookAhead(double delta) {
+        lookAheadDistance = Math.max(2.0, Math.min(14.0, lookAheadDistance + delta));
     }
 
     public static boolean isRecording() { return recordingNow; }
