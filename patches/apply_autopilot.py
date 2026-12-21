@@ -326,7 +326,7 @@ if "RouteMemory.load();" not in cs:
     cs = cs[:at] + "\n        RouteMemory.load();" + cs[at:]
 
 # Dodaj obsługę Right Shift na początku callbacku ticków.
-tick_match = re.search(r"ClientTickEvents\.END_CLIENT_TICK\.register\(mc\s*->\s*\{", cs)
+tick_match = re.search(r"ClientTickEvents\.(?:START|END)_CLIENT_TICK\.register\(mc\s*->\s*\{", cs)
 if not tick_match:
     raise SystemExit("END_CLIENT_TICK callback not found in BoatBotClient.java")
 gui_logic = """
