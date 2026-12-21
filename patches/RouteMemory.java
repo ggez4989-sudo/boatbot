@@ -263,6 +263,34 @@ public final class RouteMemory {
         mc.options.attackKey.setPressed(false);
     }
 
+    public static boolean isRecording() { return recordingNow; }
+    public static boolean isPlaying() { return playing && startedInBoat; }
+    public static boolean isPlaybackArmed() { return playing && !startedInBoat; }
+    public static int getRouteSamples() { return route.size(); }
+    public static int getRecordingSamples() { return recording.size(); }
+    public static int getPlaybackProgress() { return playbackIndex; }
+
+    /** Delete the saved route from memory and disk. */
+    public static boolean clearSavedRoute() {
+        if (recordingNow || playing) return false;
+        route.clear();
+        try {
+            Files.deleteIfExists(FILE);
+            return true;
+        } catch (IOException e) {
+            System.err.println("[BoatBot] Route delete failed: " + e.getMessage());
+            return false;
+        }
+    }
+
+    public static String getStatus() {
+        if (recordingNow) return "NAGRYWANIE";
+        if (playing && startedInBoat) return "ODTWARZANIE";
+        if (playing) return "OCZEKIWANIE NA ŁÓDKĘ";
+        if (!route.isEmpty()) return "TRASA GOTOWA";
+        return "BRAK ZAPISANEJ TRASY";
+    }
+
     private static boolean isBoat(Entity entity) {
         if (entity == null) return false;
         String path = net.minecraft.registry.Registries.ENTITY_TYPE.getId(entity.getType()).getPath();
