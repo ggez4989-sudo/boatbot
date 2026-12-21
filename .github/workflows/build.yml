@@ -1,0 +1,24 @@
+name: build
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -q boatv3.zip
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: 8.12 }
+      - name: Build
+        working-directory: boatbot
+        run: set -o pipefail; gradle build 2>&1 | tee build.log
+      - name: Show errors
+        if: failure()
+        working-directory: boatbot
+        run: |
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          grep -A3 "error:" build.log | head -60 >> $GITHUB_STEP_SUMMARY || true
+          echo '```' >> $GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v4
+        with: { name: boatbot-jar, path: boatbot/build/libs/*.jar }
