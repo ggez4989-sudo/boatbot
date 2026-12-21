@@ -319,27 +319,12 @@ client_replace(
 )
 client_replace(
     '        lapKey = KeyBindingHelper.registerKeyBinding(\n            new KeyBinding("key.boatbot.lapdump", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_L, "category.boatbot"));',
-    '        lapKey = KeyBindingHelper.registerKeyBinding(\n            new KeyBinding("key.boatbot.lapdump", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_L, "category.boatbot"));\n        recordRouteKey = KeyBindingHelper.registerKeyBinding(\n            new KeyBinding("key.boatbot.record_route", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_R, "category.boatbot"));\n        playRouteKey = KeyBindingHelper.registerKeyBinding(\n            new KeyBinding("key.boatbot.play_route", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_B, "category.boatbot"));\n        RouteMemory.load();',
+    '        lapKey = KeyBindingHelper.registerKeyBinding(\n            new KeyBinding("key.boatbot.lapdump", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_L, "category.boatbot"));\n        recordRouteKey = KeyBindingHelper.registerKeyBinding(\n            new KeyBinding("key.boatbot.record_route", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_R, "category.boatbot"));\n        playRouteKey = KeyBindingHelper.registerKeyBinding(\n            new KeyBinding("key.boatbot.play_route", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_B, "category.boatbot"));\n        guiKey = KeyBindingHelper.registerKeyBinding(\n            new KeyBinding("key.boatbot.gui", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, "category.boatbot"));\n        RouteMemory.load();',
     "route key registration"
 )
 client_replace(
-    '        playRouteKey = KeyBindingHelper.registerKeyBinding(\\n            new KeyBinding("key.boatbot.play_route", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_B, "category.boatbot"));\\n        RouteMemory.load();',
-    '        playRouteKey = KeyBindingHelper.registerKeyBinding(\\n            new KeyBinding("key.boatbot.play_route", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_B, "category.boatbot"));\\n        guiKey = KeyBindingHelper.registerKeyBinding(\\n            new KeyBinding("key.boatbot.gui", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, "category.boatbot"));\\n        RouteMemory.load();',
-    "Right Shift GUI key"
-)
-client_replace(
-    '            while (lapKey.wasPressed()) LapTracker.dump(mc);\\n            while (recordRouteKey.wasPressed()) RouteMemory.toggleRecording(mc);\\n            while (playRouteKey.wasPressed()) RouteMemory.togglePlayback(mc);\\n            LapTracker.tick(mc);',
-    '            while (lapKey.wasPressed()) LapTracker.dump(mc);\\n            while (recordRouteKey.wasPressed()) RouteMemory.toggleRecording(mc);\\n            while (playRouteKey.wasPressed()) RouteMemory.togglePlayback(mc);\\n            while (guiKey.wasPressed()) mc.setScreen(new RouteMemoryScreen());\\n            LapTracker.tick(mc);',
-    "GUI open"
-)
-client_replace(
-    '            while (lapKey.wasPressed()) LapTracker.dump(mc);\\n            while (recordRouteKey.wasPressed()) RouteMemory.toggleRecording(mc);\\n            while (playRouteKey.wasPressed()) RouteMemory.togglePlayback(mc);\\n            while (guiKey.wasPressed()) mc.setScreen(new RouteMemoryScreen());\\n            LapTracker.tick(mc);\\n            if (RouteMemory.tickPlayback(mc)) return;\\n            Autopilot.tick(mc);\\n            RouteMemory.recordTick(mc);',
-    '            while (lapKey.wasPressed()) LapTracker.dump(mc);\\n            while (recordRouteKey.wasPressed()) RouteMemory.toggleRecording(mc);\\n            while (playRouteKey.wasPressed()) RouteMemory.togglePlayback(mc);\\n            while (guiKey.wasPressed()) mc.setScreen(new RouteMemoryScreen());\\n            LapTracker.tick(mc);\\n            if (RouteMemory.tickPlayback(mc)) return;\\n            Autopilot.tick(mc);\\n            RouteMemory.recordTick(mc);',
-    "ensure tick integration"
-)
-client_replace(
     '            while (lapKey.wasPressed()) LapTracker.dump(mc);\n            LapTracker.tick(mc);\n            Autopilot.tick(mc);',
-    '            while (lapKey.wasPressed()) LapTracker.dump(mc);\n            while (recordRouteKey.wasPressed()) RouteMemory.toggleRecording(mc);\n            while (playRouteKey.wasPressed()) RouteMemory.togglePlayback(mc);\n            LapTracker.tick(mc);\n            if (RouteMemory.tickPlayback(mc)) return;\n            Autopilot.tick(mc);\n            RouteMemory.recordTick(mc);',
+    '            while (lapKey.wasPressed()) LapTracker.dump(mc);\n            while (recordRouteKey.wasPressed()) RouteMemory.toggleRecording(mc);\n            while (playRouteKey.wasPressed()) RouteMemory.togglePlayback(mc);\n            while (guiKey.wasPressed()) mc.setScreen(new RouteMemoryScreen());\n            LapTracker.tick(mc);\n            if (RouteMemory.tickPlayback(mc)) return;\n            Autopilot.tick(mc);\n            RouteMemory.recordTick(mc);',
     "route tick integration"
 )
 client.write_text(cs, encoding="utf-8")
